@@ -10,10 +10,14 @@ interface ComparisonTableProps {
 export function ComparisonTable({ panelStores }: ComparisonTableProps) {
   const [, forceUpdate] = useState(0);
 
-  // Subscribe to all panel stores so we re-render when status changes
+  // Subscribe to all panel stores — only re-render when status changes
   useEffect(() => {
     const unsubs = panelStores.map((store) =>
-      store.subscribe(() => forceUpdate((n) => n + 1)),
+      store.subscribe((state, prev) => {
+        if (state.status !== prev.status) {
+          forceUpdate((n) => n + 1);
+        }
+      }),
     );
     return () => unsubs.forEach((u) => u());
   }, [panelStores]);

@@ -54,6 +54,7 @@ export function AlgorithmPanel({ store }: AlgorithmPanelProps) {
             totalSteps={totalSteps}
             currentStep={currentStep}
             pathFound={status === 'finished' ? result?.pathFound ?? null : null}
+            warning={status === 'finished' ? result?.warning : null}
           />
         </div>
         {playbackMode === 'independent' && (

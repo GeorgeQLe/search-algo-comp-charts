@@ -2,6 +2,7 @@ import type { AlgorithmStep, AlgorithmResult, AlgorithmEntry } from '../types/al
 import type { Coord, GridState } from '../types/grid.ts';
 import { coordKey } from '../types/grid.ts';
 import { getNeighbors } from './utils/neighbors.ts';
+import { reconstructPath } from './utils/reconstruct-path.ts';
 import { MinHeap } from './utils/priority-queue.ts';
 import { manhattan } from './utils/heuristics.ts';
 
@@ -41,17 +42,6 @@ function* greedyBestFirst(grid: GridState, start: Coord, end: Coord): Generator<
   }
 
   return { path: [], nodesVisited, pathFound: false };
-}
-
-function reconstructPath(parentMap: Map<string, Coord>, start: Coord, end: Coord): Coord[] {
-  const path: Coord[] = [];
-  let current: Coord | undefined = end;
-  while (current && !(current[0] === start[0] && current[1] === start[1])) {
-    path.unshift(current);
-    current = parentMap.get(coordKey(current));
-  }
-  path.unshift(start);
-  return path;
 }
 
 export const greedyBestFirstEntry: AlgorithmEntry = {

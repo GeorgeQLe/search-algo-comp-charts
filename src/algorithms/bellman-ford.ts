@@ -2,6 +2,7 @@ import type { AlgorithmStep, AlgorithmResult, AlgorithmEntry } from '../types/al
 import type { Coord, GridState } from '../types/grid.ts';
 import { coordKey } from '../types/grid.ts';
 import { getNeighbors } from './utils/neighbors.ts';
+import { reconstructPath } from './utils/reconstruct-path.ts';
 
 function* bellmanFord(
   grid: GridState,
@@ -59,13 +60,7 @@ function* bellmanFord(
     return { path: [], nodesVisited, pathFound: false };
   }
 
-  const path: Coord[] = [];
-  let current: Coord | undefined = end;
-  while (current && !(current[0] === start[0] && current[1] === start[1])) {
-    path.unshift(current);
-    current = parentMap.get(coordKey(current));
-  }
-  path.unshift(start);
+  const path = reconstructPath(parentMap, start, end);
 
   for (const coord of path) {
     yield { type: 'path', coord };

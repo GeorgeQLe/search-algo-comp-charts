@@ -17,6 +17,7 @@ import { PresetPicker } from './components/config/PresetPicker.tsx';
 import { mazeGenerators } from './maze/generators/index.ts';
 import { mazePresets } from './maze/presets/index.ts';
 import type { MazePreset } from './maze/presets/index.ts';
+import { ErrorBoundary } from './components/shared/ErrorBoundary.tsx';
 
 function App() {
   const grid = useMazeStore((s) => s.grid);
@@ -148,50 +149,52 @@ function App() {
   }, [anyRunning, controller, handleReset, panelStores]);
 
   return (
-    <div className="flex flex-col h-screen">
-      <Header />
-      <ConfigBar onGenerate={handleGenerate} onRun={handleRun} isRunning={isRunning} />
+    <ErrorBoundary>
+      <div className="flex flex-col h-screen">
+        <Header />
+        <ConfigBar onGenerate={handleGenerate} onRun={handleRun} isRunning={isRunning} />
 
-      <main className="flex-1 overflow-auto p-3">
-        <div className="mb-3">
-          <PresetPicker presets={mazePresets} onSelect={handlePreset} />
-        </div>
-
-        {panelStores.length > 0 ? (
-          <>
-            <ComparisonGrid panelStores={panelStores} />
-            <ComparisonTable panelStores={panelStores} />
-          </>
-        ) : (
-          <div className="flex items-center justify-center h-64 text-text-secondary">
-            Select an algorithm to get started
+        <main className="flex-1 overflow-auto p-3">
+          <div className="mb-3">
+            <PresetPicker presets={mazePresets} onSelect={handlePreset} />
           </div>
+
+          {panelStores.length > 0 ? (
+            <>
+              <ComparisonGrid panelStores={panelStores} />
+              <ComparisonTable panelStores={panelStores} />
+            </>
+          ) : (
+            <div className="flex items-center justify-center h-64 text-text-secondary">
+              Select an algorithm to get started
+            </div>
+          )}
+        </main>
+
+        {playbackMode === 'sync' && panelStores.length > 0 && (
+          <footer className="flex items-center justify-between px-4 py-3 bg-surface border-t border-surface-light flex-wrap gap-3">
+            <PlaybackControls
+              isRunning={anyRunning}
+              isPaused={anyPaused}
+              isFinished={allFinished}
+              speed={speed}
+              onPlay={() => controller.playAll()}
+              onPause={() => controller.pauseAll()}
+              onStep={() => controller.stepAll()}
+              onReset={handleReset}
+              onSpeedChange={(s) => controller.setSpeedAll(s)}
+            />
+            <Legend />
+          </footer>
         )}
-      </main>
 
-      {playbackMode === 'sync' && panelStores.length > 0 && (
-        <footer className="flex items-center justify-between px-4 py-3 bg-surface border-t border-surface-light flex-wrap gap-3">
-          <PlaybackControls
-            isRunning={anyRunning}
-            isPaused={anyPaused}
-            isFinished={allFinished}
-            speed={speed}
-            onPlay={() => controller.playAll()}
-            onPause={() => controller.pauseAll()}
-            onStep={() => controller.stepAll()}
-            onReset={handleReset}
-            onSpeedChange={(s) => controller.setSpeedAll(s)}
-          />
-          <Legend />
-        </footer>
-      )}
-
-      {playbackMode === 'independent' && (
-        <footer className="flex items-center justify-end px-4 py-3 bg-surface border-t border-surface-light">
-          <Legend />
-        </footer>
-      )}
-    </div>
+        {playbackMode === 'independent' && (
+          <footer className="flex items-center justify-end px-4 py-3 bg-surface border-t border-surface-light">
+            <Legend />
+          </footer>
+        )}
+      </div>
+    </ErrorBoundary>
   );
 }
 

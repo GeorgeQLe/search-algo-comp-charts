@@ -14,6 +14,7 @@ export interface AlgorithmResult {
   path: Coord[];
   nodesVisited: number;
   pathFound: boolean;
+  warning?: string;
 }
 
 export type AlgorithmGenerator = (

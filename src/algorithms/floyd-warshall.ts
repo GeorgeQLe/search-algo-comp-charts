@@ -25,7 +25,12 @@ function* floydWarshall(
   const n = vertices.length;
   // For very large grids, bail early with a warning
   if (n > 200) {
-    return { path: [], nodesVisited: 0, pathFound: false };
+    return {
+      path: [],
+      nodesVisited: 0,
+      pathFound: false,
+      warning: `Floyd-Warshall skipped: grid has ${n} non-wall cells (max 200). Use a smaller grid or a different algorithm.`,
+    };
   }
 
   // Initialize distance matrix

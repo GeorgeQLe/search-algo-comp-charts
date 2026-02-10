@@ -3,7 +3,7 @@ import type { GridState, Coord } from '../types/grid.ts';
 import type { StepSnapshot } from '../types/playback.ts';
 import type { StepType } from '../types/algorithm.ts';
 
-const COLORS: Record<string, string> = {
+const FALLBACK_COLORS: Record<string, string> = {
   empty: '#111827',
   wall: '#374151',
   start: '#22C55E',
@@ -18,7 +18,53 @@ const COLORS: Record<string, string> = {
   sample: '#F472B6',
 };
 
-const GRID_LINE_COLOR = '#1F2937';
+const FALLBACK_GRID_LINE_COLOR = '#1F2937';
+
+// CSS variable name → COLORS key mapping
+const CSS_VAR_MAP: Record<string, string> = {
+  '--color-empty': 'empty',
+  '--color-wall': 'wall',
+  '--color-cell-start': 'start',
+  '--color-cell-end': 'end',
+  '--color-weighted': 'weight',
+  '--color-visited': 'visit',
+  '--color-frontier': 'frontier',
+  '--color-path': 'path',
+  '--color-surface': 'gridLine',
+};
+
+let resolvedColors: Record<string, string> | null = null;
+let resolvedGridLineColor: string | null = null;
+
+function getColors(): Record<string, string> {
+  if (resolvedColors) return resolvedColors;
+  try {
+    const style = getComputedStyle(document.documentElement);
+    const colors = { ...FALLBACK_COLORS };
+    for (const [cssVar, colorKey] of Object.entries(CSS_VAR_MAP)) {
+      const value = style.getPropertyValue(cssVar).trim();
+      if (value && colorKey !== 'gridLine') {
+        colors[colorKey] = value;
+      }
+    }
+    // relax shares color with visit, jump shares with path
+    colors.relax = colors.visit;
+    colors.jump = colors.path;
+    resolvedGridLineColor = style.getPropertyValue('--color-surface').trim() || FALLBACK_GRID_LINE_COLOR;
+    resolvedColors = colors;
+    return colors;
+  } catch {
+    resolvedColors = FALLBACK_COLORS;
+    resolvedGridLineColor = FALLBACK_GRID_LINE_COLOR;
+    return FALLBACK_COLORS;
+  }
+}
+
+function getGridLineColor(): string {
+  if (resolvedGridLineColor) return resolvedGridLineColor;
+  getColors(); // populates resolvedGridLineColor
+  return resolvedGridLineColor ?? FALLBACK_GRID_LINE_COLOR;
+}
 
 export function useCanvasRenderer(
   canvasRef: React.RefObject<HTMLCanvasElement | null>,
@@ -28,6 +74,8 @@ export function useCanvasRenderer(
 ) {
   const cellSizeRef = useRef(0);
   const overlayRef = useRef(new Map<string, StepType>());
+  const lastRenderedStepRef = useRef(-1);
+  const lastStepsRef = useRef<StepSnapshot[]>(steps);
 
   const getCellSize = useCallback(() => {
     const canvas = canvasRef.current;
@@ -45,7 +93,7 @@ export function useCanvasRenderer(
       ctx.fillRect(x, y, cellSize, cellSize);
 
       // Grid lines
-      ctx.strokeStyle = GRID_LINE_COLOR;
+      ctx.strokeStyle = getGridLineColor();
       ctx.lineWidth = 0.5;
       ctx.strokeRect(x, y, cellSize, cellSize);
     },
@@ -60,7 +108,7 @@ export function useCanvasRenderer(
       const cy = y + cellSize / 2;
       const r = cellSize * 0.35;
 
-      ctx.fillStyle = COLORS[type];
+      ctx.fillStyle = getColors()[type];
       ctx.beginPath();
       if (type === 'start') {
         // Circle for start
@@ -102,17 +150,38 @@ export function useCanvasRenderer(
     const cellSize = getCellSize();
     cellSizeRef.current = cellSize;
 
+    const COLORS = getColors();
+
     // Clear
     ctx.fillStyle = COLORS.empty;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
     // Build overlay from steps up to currentStep
-    overlayRef.current.clear();
-    for (let i = 0; i < currentStep && i < steps.length; i++) {
-      const s = steps[i].step;
-      const key = `${s.coord[0]},${s.coord[1]}`;
-      overlayRef.current.set(key, s.type);
+    // If steps array changed (new algorithm run), do a full rebuild
+    if (lastStepsRef.current !== steps) {
+      overlayRef.current.clear();
+      lastRenderedStepRef.current = -1;
+      lastStepsRef.current = steps;
     }
+
+    const lastRendered = lastRenderedStepRef.current;
+    if (currentStep > lastRendered) {
+      // Forward playback: only process new steps (O(1) amortized)
+      for (let i = Math.max(0, lastRendered); i < currentStep && i < steps.length; i++) {
+        const s = steps[i].step;
+        const key = `${s.coord[0]},${s.coord[1]}`;
+        overlayRef.current.set(key, s.type);
+      }
+    } else if (currentStep < lastRendered) {
+      // Backward step or reset: full rebuild
+      overlayRef.current.clear();
+      for (let i = 0; i < currentStep && i < steps.length; i++) {
+        const s = steps[i].step;
+        const key = `${s.coord[0]},${s.coord[1]}`;
+        overlayRef.current.set(key, s.type);
+      }
+    }
+    lastRenderedStepRef.current = currentStep;
 
     // Draw cells
     for (let r = 0; r < grid.rows; r++) {
